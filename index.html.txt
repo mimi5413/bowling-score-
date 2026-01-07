@@ -1,0 +1,390 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>阿邱與珊珊保齡球記帳簿 v20.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #F8FAFC; color: #334155; }
+        .card { background: white; border-radius: 20px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); border: 1px solid #F1F5F9; }
+        .qiu-row { background: #1E293B; color: white; }
+        
+        .input-score-qiu { background: #334155 !important; border: 1px solid #475569 !important; color: #FFFFFF !important; font-weight: 700; text-align: center; border-radius: 8px; width: 52px; height: 40px; }
+        .input-score { background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 8px; width: 52px; height: 40px; text-align: center; font-weight: 700; color: #1E293B; }
+        
+        .pk-result-badge { font-size: 10px; font-weight: 800; padding: 2px 4px; border-radius: 4px; min-width: 42px; display: inline-block; text-align: center; }
+        .win { background: #DCFCE7; color: #15803D; }
+        .lose { background: #FEE2E2; color: #B91C1C; }
+        .draw { background: #F1F5F9; color: #64748B; }
+        
+        .fee-input { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 10px; font-weight: 800; text-align: center; width: 100%; transition: all 0.2s; font-size: 14px; }
+        .bid-input { background: #F0FDF4; border: 1px solid #DCFCE7; border-radius: 12px; padding: 12px; font-weight: 800; text-align: center; width: 100%; color: #15803D; }
+        .memo-input { background: #F5F3FF; border: 1px solid #DDD6FE; border-radius: 12px; padding: 12px; font-weight: 800; text-align: center; width: 100%; color: #6D28D9; }
+        
+        input::-webkit-inner-spin-button { -webkit-appearance: none; }
+        .base-input { background: #F1F5F9; border-radius: 12px; padding: 12px; font-weight: 600; width: 100%; outline: none; border: 1px solid transparent; }
+        
+        #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 50; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="modal">
+        <div class="bg-white p-6 rounded-3xl w-80 shadow-2xl">
+            <h4 class="font-black mb-4">管理球館地點</h4>
+            <div id="locationList" class="space-y-2 mb-4 max-h-48 overflow-y-auto"></div>
+            <div class="flex gap-2">
+                <input type="text" id="newLocInput" placeholder="新地點名稱" class="base-input text-xs p-2">
+                <button onclick="addNewLocation()" class="bg-indigo-500 text-white px-3 rounded-xl text-xs font-bold">新增</button>
+            </div>
+            <button onclick="closeModal()" class="w-full mt-4 text-slate-400 text-xs font-bold py-2">關閉</button>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <!-- 1. 比賽資訊 -->
+        <div class="card p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="space-y-2">
+                <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">比賽日期</label>
+                <input type="date" id="matchDate" class="base-input">
+            </div>
+            <div class="space-y-2">
+                <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">比賽內容</label>
+                <input type="text" id="matchContent" placeholder="週日晚會" class="base-input">
+            </div>
+            <div class="space-y-2 relative">
+                <div class="flex justify-between items-center ml-1">
+                    <label class="text-[11px] font-black text-slate-400 uppercase tracking-widest">球館地點</label>
+                    <button onclick="openModal()" class="text-[10px] text-indigo-500 font-bold hover:underline">管理</button>
+                </div>
+                <select id="locationSelect" class="base-input appearance-none"></select>
+            </div>
+        </div>
+
+        <!-- 2. 費用區塊 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- 第一欄：標會與開銷紀錄 (原標會金額區塊) -->
+            <div class="flex flex-col gap-6">
+                <!-- 標會金額 -->
+                <div class="card p-5">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-[13px] font-black text-emerald-600 border-l-4 border-emerald-500 pl-2 uppercase tracking-wider">
+                            今日標會金額
+                        </h3>
+                        <button onclick="addC()" class="text-[10px] font-black text-emerald-500 uppercase">+ 增加 C 標</button>
+                    </div>
+                    <div id="bidGrid" class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold text-slate-400 block text-center">A 標</label>
+                            <input type="number" id="aBid" oninput="calculate()" class="bid-input" value="0">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold text-slate-400 block text-center">B 標</label>
+                            <input type="number" id="bBid" oninput="calculate()" class="bid-input" value="0">
+                        </div>
+                    </div>
+                    <!-- 僅紀錄區塊 (不計入收支) -->
+                    <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100">
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold text-slate-400 block text-center italic">會外會</label>
+                            <input type="number" class="memo-input" placeholder="0">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-bold text-slate-400 block text-center italic">空中會</label>
+                            <input type="number" class="memo-input" placeholder="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 第二欄：阿邱費用 -->
+            <div class="card p-5">
+                <h3 class="text-[13px] font-black text-indigo-600 mb-4 border-l-4 border-indigo-500 pl-2 uppercase tracking-wider">
+                    阿邱報名費
+                </h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-400 block text-center">報名費</label>
+                        <input type="number" id="qiu_reg" oninput="calculate()" class="fee-input text-indigo-600" value="0">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-400 block text-center">會外賽</label>
+                        <input type="number" id="qiu_match" oninput="calculate()" class="fee-input text-indigo-600" value="0">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-400 block text-center">會外會</label>
+                        <input type="number" id="qiu_side" oninput="calculate()" class="fee-input text-indigo-600" value="0">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-400 block text-center">空中會</label>
+                        <input type="number" id="qiu_air" oninput="calculate()" class="fee-input text-indigo-600" value="0">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 第三欄：珊珊費用 -->
+            <div class="card p-5">
+                <h3 class="text-[13px] font-black text-rose-600 mb-4 border-l-4 border-rose-500 pl-2 uppercase tracking-wider">
+                    珊珊報名費
+                </h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-400 block text-center">報名費</label>
+                        <input type="number" id="shan_reg" oninput="calculate()" class="fee-input text-rose-600" value="0">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-400 block text-center">會外賽</label>
+                        <input type="number" id="shan_match" oninput="calculate()" class="fee-input text-rose-600" value="0">
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 3. 對戰紀錄 -->
+        <div class="card overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 class="text-[13px] font-black text-slate-800 uppercase tracking-wider">抓腳成績結算</h3>
+                <button onclick="addPlayer()" class="bg-slate-900 text-white px-5 py-2 rounded-xl text-xs font-bold hover:bg-black">+ 新增對手</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-slate-50/80 border-b">
+                            <th class="py-4 px-6 text-left">選手名稱</th>
+                            <th class="py-4 text-center">單價</th>
+                            <th class="py-4 text-center">G1</th>
+                            <th class="py-4 text-center">G2</th>
+                            <th class="py-4 text-center">G3</th>
+                            <th class="py-4 text-center text-indigo-500 bg-indigo-50/30">前三</th>
+                            <th class="py-4 text-center">G4</th>
+                            <th class="py-4 text-center">G5</th>
+                            <th class="py-4 text-center font-bold">總分</th>
+                            <th class="py-4 px-4 text-center text-orange-600 bg-orange-50/50 border-x border-orange-100 italic">輸贏</th>
+                            <th class="py-4 w-12 text-center text-rose-500">累計</th>
+                            <th class="py-4 w-10"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="playerTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. 總結算區塊 -->
+        <div class="bg-slate-900 rounded-[32px] p-10 text-white shadow-2xl flex flex-col items-center gap-6">
+            <div class="text-center">
+                <p class="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em] mb-2">Daily Total Settlement</p>
+                <h2 class="text-xl font-black italic text-slate-300">阿邱今日總收支</h2>
+            </div>
+            
+            <div class="py-4">
+                <div class="text-5xl font-black tracking-tight" id="finalResult">+0</div>
+            </div>
+
+            <div class="w-full h-px bg-slate-800 max-w-md"></div>
+
+            <div class="flex flex-wrap gap-x-8 gap-y-3 text-[11px] font-bold text-slate-400 uppercase justify-center tracking-widest">
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-orange-500"></div> 抓腳收支 <span id="pkProfit" class="text-white text-sm">0</span></div>
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-indigo-500"></div> 阿邱開銷 <span id="qiuSub" class="text-white text-sm">0</span></div>
+                <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-rose-500"></div> 珊珊開銷 <span id="shanSub" class="text-white text-sm">0</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let players = [{ id: 'qiu', name: '阿邱', price: 0, scores: [0,0,0,0,0], isQiu: true }];
+        let cBids = [];
+        let locations = ["超越", "黃金", "內埔"];
+
+        function init() {
+            document.getElementById('matchDate').valueAsDate = new Date();
+            renderLocationDropdown();
+            render();
+        }
+
+        function renderLocationDropdown() {
+            const select = document.getElementById('locationSelect');
+            select.innerHTML = locations.map(loc => `<option value="${loc}">${loc}</option>`).join('');
+        }
+
+        function openModal() {
+            const list = document.getElementById('locationList');
+            list.innerHTML = locations.map((loc, i) => `
+                <div class="flex justify-between items-center bg-slate-50 p-2 rounded-lg">
+                    <span class="text-sm font-bold">${loc}</span>
+                    <button onclick="deleteLocation(${i})" class="text-rose-500 font-bold">×</button>
+                </div>
+            `).join('');
+            document.getElementById('modal').style.display = 'flex';
+        }
+
+        function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+        function addNewLocation() {
+            const input = document.getElementById('newLocInput');
+            const val = input.value.trim();
+            if (val && !locations.includes(val)) {
+                locations.push(val);
+                input.value = '';
+                renderLocationDropdown();
+                openModal();
+            }
+        }
+
+        function deleteLocation(index) {
+            locations.splice(index, 1);
+            renderLocationDropdown();
+            openModal();
+        }
+
+        function addPlayer() {
+            const id = 'p' + Date.now();
+            players.push({ id, name: '', price: 100, scores: [0,0,0,0,0], isQiu: false });
+            render();
+        }
+
+        function removePlayer(id) {
+            players = players.filter(p => p.id !== id);
+            render();
+        }
+
+        function addC() {
+            cBids.push({ id: Date.now(), val: 0 });
+            renderBids();
+            calculate();
+        }
+
+        function renderBids() {
+            const grid = document.getElementById('bidGrid');
+            const staticHtml = `
+                <div class="space-y-1">
+                    <label class="text-[10px] font-bold text-slate-400 block text-center">A 標</label>
+                    <input type="number" id="aBid" oninput="calculate()" class="bid-input" value="${document.getElementById('aBid')?.value || 0}">
+                </div>
+                <div class="space-y-1">
+                    <label class="text-[10px] font-bold text-slate-400 block text-center">B 標</label>
+                    <input type="number" id="bBid" oninput="calculate()" class="bid-input" value="${document.getElementById('bBid')?.value || 0}">
+                </div>
+            `;
+            const dynamicHtml = cBids.map((c, i) => `
+                <div class="space-y-1 relative">
+                    <label class="text-[10px] font-bold text-slate-400 block text-center flex justify-between items-center px-1">
+                        <span>C ${i+1}</span>
+                        <button onclick="cBids=cBids.filter(x=>x.id!==${c.id}); renderBids(); calculate();" class="text-rose-400">×</button>
+                    </label>
+                    <input type="number" oninput="cBids.find(x=>x.id===${c.id}).val=parseInt(this.value)||0; calculate();" class="bid-input" value="${c.val}">
+                </div>
+            `).join('');
+            grid.innerHTML = staticHtml + dynamicHtml;
+        }
+
+        function calculate() {
+            const qiuReg = parseInt(document.getElementById('qiu_reg').value) || 0;
+            const qiuMatch = parseInt(document.getElementById('qiu_match').value) || 0;
+            const qiuSide = parseInt(document.getElementById('qiu_side').value) || 0;
+            const qiuAir = parseInt(document.getElementById('qiu_air').value) || 0;
+            const aBid = parseInt(document.getElementById('aBid')?.value) || 0;
+            const bBid = parseInt(document.getElementById('bBid')?.value) || 0;
+            let cTotal = 0; cBids.forEach(c => cTotal += c.val);
+            const qiuTotal = qiuReg + qiuMatch + qiuSide + qiuAir + aBid + bBid + cTotal;
+            document.getElementById('qiuSub').innerText = qiuTotal.toLocaleString();
+
+            const shanReg = parseInt(document.getElementById('shan_reg').value) || 0;
+            const shanMatch = parseInt(document.getElementById('shan_match').value) || 0;
+            const shanTotal = shanReg + shanMatch;
+            document.getElementById('shanSub').innerText = shanTotal.toLocaleString();
+
+            const qiu = players.find(p => p.isQiu);
+            let aqiuOverallProfit = 0;
+            players.filter(p => !p.isQiu).forEach(p => {
+                let pLossToQiu = 0; 
+                for(let i=0; i<5; i++) {
+                    const qScore = qiu.scores[i];
+                    const pScore = p.scores[i];
+                    const badge = document.getElementById(`pk-${p.id}-${i}`);
+                    if(!badge) continue;
+                    if(qScore === 0 && pScore === 0) {
+                        badge.innerText = '-'; badge.className = 'pk-result-badge draw';
+                    } else if (qScore > pScore) {
+                        badge.innerText = `+${p.price}`; badge.className = 'pk-result-badge win';
+                        pLossToQiu -= p.price;
+                    } else if (qScore < pScore) {
+                        badge.innerText = `-${p.price}`; badge.className = 'pk-result-badge lose';
+                        pLossToQiu += p.price;
+                    } else {
+                        badge.innerText = '平'; badge.className = 'pk-result-badge draw';
+                    }
+                }
+                document.getElementById(`pkTotal-${p.id}`).innerText = -pLossToQiu; 
+                aqiuOverallProfit -= pLossToQiu;
+            });
+
+            document.getElementById('pkProfit').innerText = (aqiuOverallProfit >= 0 ? '+' : '') + aqiuOverallProfit.toLocaleString();
+
+            const final = aqiuOverallProfit - (qiuTotal + shanTotal);
+            const resEl = document.getElementById('finalResult');
+            resEl.innerText = (final >= 0 ? '+' : '') + final.toLocaleString();
+            resEl.className = `text-5xl font-black tracking-tight transition-all ${final >= 0 ? 'text-emerald-400' : 'text-rose-500'}`;
+        }
+
+        function render() {
+            const tbody = document.getElementById('playerTable');
+            tbody.innerHTML = players.map(p => {
+                const s = p.scores;
+                const scoreClass = p.isQiu ? 'input-score-qiu' : 'input-score';
+                return `
+                    <tr class="${p.isQiu ? 'qiu-row' : 'border-b border-slate-100'}">
+                        <td class="py-5 px-6 min-w-[140px]">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${p.isQiu ? 'bg-indigo-500 text-white' : 'bg-slate-200 text-slate-500'}">${p.isQiu ? '本人' : '對手'}</span>
+                                <input type="text" value="${p.name}" placeholder="姓名" ${p.isQiu ? 'disabled' : ''}
+                                    onchange="players.find(x=>x.id==='${p.id}').name=this.value"
+                                    class="bg-transparent font-black outline-none w-full text-sm">
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            ${p.isQiu ? '-' : `<input type="number" value="${p.price}" oninput="updatePrice('${p.id}', this.value)" class="w-16 bg-slate-100 rounded p-1 text-center font-bold text-xs">`}
+                        </td>
+                        <td class="text-center"><input type="number" value="${s[0]||''}" oninput="updateScore('${p.id}',0,this.value)" class="${scoreClass}"></td>
+                        <td class="text-center"><input type="number" value="${s[1]||''}" oninput="updateScore('${p.id}',1,this.value)" class="${scoreClass}"></td>
+                        <td class="text-center"><input type="number" value="${s[2]||''}" oninput="updateScore('${p.id}',2,this.value)" class="${scoreClass}"></td>
+                        <td class="text-center font-black text-indigo-500 ${p.isQiu?'text-indigo-300':''}" id="subtotal-${p.id}">${s[0]+s[1]+s[2]}</td>
+                        <td class="text-center"><input type="number" value="${s[3]||''}" oninput="updateScore('${p.id}',3,this.value)" class="${scoreClass}"></td>
+                        <td class="text-center"><input type="number" value="${s[4]||''}" oninput="updateScore('${p.id}',4,this.value)" class="${scoreClass}"></td>
+                        <td class="text-center font-black text-lg ${p.isQiu?'text-amber-400':'text-slate-600'}" id="total-${p.id}">${s.reduce((a,b)=>a+b,0)}</td>
+                        <td class="px-2 py-3 bg-orange-50/30 border-x border-orange-100">
+                            <div class="flex gap-1 justify-center">
+                                ${p.isQiu ? `<span class="text-[10px] text-slate-400 italic">阿邱基準</span>` : [0,1,2,3,4].map(idx => `<div id="pk-${p.id}-${idx}" class="pk-result-badge draw">-</div>`).join('')}
+                            </div>
+                        </td>
+                        <td class="text-center font-black text-rose-500" id="pkTotal-${p.id}">${p.isQiu ? '-' : '0'}</td>
+                        <td class="text-center">${!p.isQiu ? `<button onclick="removePlayer('${p.id}')" class="text-slate-300">×</button>` : ''}</td>
+                    </tr>
+                `;
+            }).join('');
+            calculate();
+        }
+
+        function updateScore(pid, idx, val) {
+            const p = players.find(x => x.id === pid);
+            p.scores[idx] = parseInt(val) || 0;
+            const s = p.scores;
+            document.getElementById(`subtotal-${pid}`).innerText = s[0] + s[1] + s[2];
+            document.getElementById(`total-${pid}`).innerText = s.reduce((a,b) => a+b, 0);
+            calculate();
+        }
+
+        function updatePrice(pid, val) {
+            players.find(x => x.id === pid).price = parseInt(val) || 0;
+            calculate();
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
